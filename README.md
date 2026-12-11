@@ -245,6 +245,89 @@ Notes:
 - cocotb's own test suite (`run_tests.py`) needs GNU Make ≥ 4 and pytest; the venv
   already has pytest, and `mingw32-make` from the toolchain drives the Makefiles.
 
+## Deployment
+
+Two supported ways to get this working build onto a (new) machine or into a
+team's environment.
+
+### Option A — Scripted deploy from source (`deploy.ps1`)
+
+`deploy.ps1` performs the whole "Setup procedure (from scratch)" above in one
+command. The two MinGW source patches are **already committed in this
+repository**, so a fresh clone needs no manual patching — the script just
+verifies the patches are present as a guard against unpatched upstream source.
+
+```powershell
+git clone https://github.com/Vikas79-gif/cocotb-master.git
+cd cocotb-master
+.\deploy.ps1
+```
+
+The script is idempotent: tools that are already installed are detected and
+skipped, and an existing `.venv` is reused. It ends by running
+`verify_setup.ps1`, so a successful run ends with
+
+```
+Setup verified: cocotb + Icarus Verilog running testbenches successfully.
+```
+
+What it does, in order:
+
+1. `winget install` for Icarus Verilog, CMake and LLVM-MinGW UCRT (skipped when
+   already present).
+2. Create `.\.venv` if missing.
+3. `pip install cmake ninja scikit-build-core`.
+4. Verify the `CMakeLists.txt` MSVC-guard and `GpiCommon.cpp` `<cstdlib>`
+   patches are present.
+5. Build & install cocotb (`CC`/`CXX` → MinGW gcc/g++,
+   `CMAKE_GENERATOR=MinGW Makefiles`).
+6. Copy `libc++.dll` + `libunwind.dll` into
+   `.venv\Lib\site-packages\cocotb\libs\`.
+7. Run `verify_setup.ps1`.
+
+Prerequisites: Windows 10/11 with `winget` and a `python` on PATH
+(3.11–3.14). Run it from a *fresh* shell — `iverilog` may be missing from a
+shell that was open before the installs.
+
+### Option B — Distribute a prebuilt wheel
+
+Building the C++ extension is the slow, toolchain-dependent part; everyone
+else doesn't need MinGW. Build a wheel once on a machine that can, then ship
+only the wheel:
+
+```powershell
+# on the build machine (needs the MinGW toolchain + venv from the setup section)
+.\.venv\Scripts\python.exe -m pip wheel . -w dist/ --no-deps
+# -> dist\cocotb-2.2.0.dev1+<gitsha>-cp314-cp314-win_amd64.whl
+```
+
+On the target machine — only a simulator and Python are required:
+
+```powershell
+winget install --source winget --id Icarus.Verilog --accept-package-agreements --silent
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install dist\cocotb-*.whl
+```
+
+The two MinGW runtime DLLs (`libc++.dll`, `libunwind.dll`) are *not* inside
+the wheel — copy them next to the installed package:
+
+```powershell
+Copy-Item "path\to\libc++.dll" "path\to\libunwind.dll" ".\.venv\Lib\site-packages\cocotb\libs\"
+```
+
+then verify with `.\verify_setup.ps1` (or a quick
+`.\.venv\Scripts\python.exe -c "import cocotb; print(cocotb.__version__)"`).
+
+Wheel caveats:
+
+- **Version-tagged** — `cp314-win_amd64` wheels only install on
+  CPython 3.14 x86_64. For other Python versions, rebuild the wheel on a
+  matching interpreter (`pip wheel` tags the wheel with the building
+  interpreter).
+- **Not redistributable** — this is a local build of upstream cocotb, not an
+  artifact intended for PyPI; share it inside your team only.
+
 ## Troubleshooting
 
 | Symptom | Fix |
@@ -262,9 +345,11 @@ Notes:
 ```
 C:\cocotb-master\
 ├── SETUP.md               # detailed write-up of this setup
+├── deploy.ps1             # one-shot fresh-machine deployment (winget + venv + build + verify)
 ├── activate_env.ps1       # one-line environment activation (venv + toolchain + iverilog)
 ├── verify_setup.ps1       # end-to-end health check
 ├── make_readme_images.py  # regenerates docs/images/*.png
+├── dist/                  # prebuilt wheels (git-ignored; produced by the wheel step in "Deployment")
 ├── CMakeLists.txt         # patched (MSVC guard)
 ├── src/cocotb/share/lib/gpi/GpiCommon.cpp   # patched (<cstdlib>)
 └── docs/images/           # diagram sources for this README
