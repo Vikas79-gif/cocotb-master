@@ -39,26 +39,26 @@ def _font(size, bold=False):
 
 
 # ---------------------------------------------------------------- palette
-INK = "#1f2430"
-SUB = "#5a6478"
-LINE_GRAY = "#c3c9d6"
-BG_TOP = "#f8f9fd"
-BG_BOT = "#edf0f8"
+INK = "#eef1f8"
+SUB = "#a6aec2"
+LINE_GRAY = "#3a4358"
+BG_TOP = "#1d2238"
+BG_BOT = "#12141f"
 
 INDIGO = "#4c6ef5"
-INDIGO_D = "#2f41b8"
-GREEN = "#0ca678"
-GREEN_D = "#087f5b"
+INDIGO_D = "#364fb5"
+GREEN = "#12b886"
+GREEN_D = "#0b8564"
 ORANGE = "#f76707"
-ORANGE_D = "#e8590c"
+ORANGE_D = "#d9480f"
 AMBER = "#f5a524"
 AMBER_D = "#f59f00"
 PLUM = "#ae3ec9"
 PLUM_D = "#862e66"
 
-CARD_BUILD = "#e9efff"
-CARD_RUN = "#e6fcf5"
-CARD_OUT = "#fff4d6"
+CARD_BUILD = "#242c52"
+CARD_RUN = "#1d3a33"
+CARD_OUT = "#3d331f"
 
 
 # ---------------------------------------------------------------- canvas helpers
@@ -103,12 +103,12 @@ class C:
 
     def shadow(self, x, y, w, h, rad=16):
         layer = self.d
-        off = [(10, 14, 18), (6, 9, 30), (3, 5, 44)]
+        off = [(10, 14, 35), (6, 9, 55), (3, 5, 70)]
         for ox, oy, a in off:
             layer.rounded_rectangle(
                 [self._p(x + ox * 0.5), self._p(y + oy * 0.5),
                  self._p(x + w + ox * 0.5), self._p(y + h + oy * 0.5)],
-                radius=self._p(rad), fill=(31, 36, 48, a)
+                radius=self._p(rad), fill=(0, 0, 0, a)
             )
 
     def chip(self, x, y, w, h, fill, text, tsize, tfill="#ffffff"):
@@ -121,7 +121,7 @@ class C:
         bx, by = int(cx * K - tw / 2 - pad), int(cy * K - ph / 2)
         self.d.rounded_rectangle(
             [bx, by, bx + tw + 2 * pad, by + ph],
-            radius=ph // 2, fill="#ffffff", outline=LINE_GRAY, width=K,
+            radius=ph // 2, fill="#20283e", outline=LINE_GRAY, width=K,
         )
         self.d.text((int(cx * K), int(cy * K)), label, font=_font(size), fill=fill, anchor="mm")
 
@@ -175,7 +175,7 @@ def architecture():
         c.rect(x, y, 320, h, main, outline=deep, rad=18, width=2)
         c.chip(x + 20, y + 20, 44, 30, deep, tag, 14)
         c.text(x + 80, y + 22, title, 22, "#ffffff", bold=True)
-        c.text(x + 24, y + 96, sub, 14, "#eaf0ff")
+        c.text(x + 24, y + 96, sub, 14, "#dbe4ff")
 
     # arrows between main boxes
     c.arrow(370, y + h // 2, 460, y + h // 2, color=SUB, width=3)
@@ -187,8 +187,8 @@ def architecture():
     hy = 310
     c.shadow(870, hy, 320, 92, rad=16)
     c.rect(870, hy, 320, 92, AMBER, outline=AMBER_D, rad=16, width=2)
-    c.text(870 + 24, hy + 22, "your HDL design", 20, INK, bold=True)
-    c.text(870 + 24, hy + 56, "counter · adder · matrix_mult (.sv / .v)", 14, "#5b4a12")
+    c.text(870 + 24, hy + 22, "your HDL design", 20, "#1a1a2e", bold=True)
+    c.text(870 + 24, hy + 56, "counter · adder · matrix_mult (.sv / .v)", 14, "#3a2f10")
     c.line(1030, y + h, 1030, hy, color=ORANGE_D, width=3)
 
     # --- build chain card ---------------------------------------------
@@ -217,7 +217,7 @@ def architecture():
     oy, oh = 640, 130
     c.shadow(870, oy, 320, oh, rad=18)
     c.rect(870, oy, 320, oh, CARD_OUT, outline=AMBER_D, rad=18, width=2)
-    c.chip(894, oy + 22, 88, 30, AMBER_D, "output", 13, tfill=INK)
+    c.chip(894, oy + 22, 88, 30, AMBER_D, "output", 13, tfill="#1a1a2e")
     c.text(894, oy + 64, "results.xml   (pass / fail)", 15, INK)
     c.text(894, oy + 92, "counter.fst   (waveform)", 14, SUB)
     c.line(1030, hy + 92, 1030, oy, color=AMBER_D, width=3)
@@ -259,7 +259,7 @@ def setup_flow():
         c.center_text(x - 62 + 22, y + 24, n, 20, "#ffffff", bold=True)
         # card
         c.shadow(x, y, cardw, 68, rad=14)
-        c.rect(x, y, cardw, 68, "#ffffff", outline=main, rad=14, width=2)
+        c.rect(x, y, cardw, 68, "#1b2032", outline=main, rad=14, width=2)
         c.rect(x, y, 8, 68, main, rad=4)  # left accent bar
         c.text(x + 28, y + 12, title, 19, INK, bold=True)
         c.text(x + 28, y + 40, detail, 13, SUB)
@@ -267,7 +267,7 @@ def setup_flow():
 
     # tip banner
     c.shadow(100, y + 6, 760, 74, rad=14)
-    c.rect(100, y + 6, 760, 74, "#f3ecfb", outline=PLUM, rad=14, width=2)
+    c.rect(100, y + 6, 760, 74, "#2c2444", outline=PLUM, rad=14, width=2)
     c.chip(124, y + 24, 120, 34, PLUM, "tip", 14)
     c.text(124 + 140, y + 20, "One-command deploy:   .\\deploy.ps1", 15, INK, bold=True)
     c.text(124 + 140, y + 46, "automates steps 1–5 + the verification run above", 13, SUB)
