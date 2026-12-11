@@ -1,0 +1,96 @@
+name: Performance Benchmark
+# adapted from https://github.com/benchmark-action/github-action-benchmark#charts-on-github-pages-1
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.number }}-${{ github.event.ref }}
+  cancel-in-progress: ${{ !(contains(github.ref, 'release/') || contains(github.ref, 'master')) }}
+
+on:
+  push:
+    branches:
+    - master
+  pull_request:
+    branches:
+      - master
+
+jobs:
+  changes:
+    if: github.repository == 'cocotb/cocotb'
+    uses: ./.github/workflows/detect-changes.yml
+
+  tests:
+    needs: changes
+    if: github.repository == 'cocotb/cocotb' && needs.changes.outputs.run_benchmarks == 'true'
+    name: Python ${{matrix.python-version}}
+    runs-on: ubuntu-22.04
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python-version: 3.9
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+    - name: Setup ccache
+      uses: hendrikmuhs/ccache-action@e91f31892a1d1b8c44424b1a94c0b7f52d337168 # v1.2.26
+      with:
+        key: ubuntu-22.04-gcc
+    - name: Setup ccache path
+      run: |
+        echo "/usr/lib/ccache" >> $GITHUB_PATH
+
+    # This action sets up its own Python, so run it before selecting the test Python.
+    - name: Set up Verilator
+      uses: ktbarrett/setup-verilator@16f13f69df81c521346de67b5d05d4c3590c0dbd  # v0.1.2
+      with:
+        version: v5.048
+
+    - name: Set up Python ${{matrix.python-version}}
+      uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+      with:
+        python-version: ${{matrix.python-version}}
+
+    - name: Install Icarus Verilog
+      run: |
+        sudo apt update
+        sudo apt install -y --no-install-recommends iverilog
+
+    - name: Set up NVC (Ubuntu)
+      uses: nickg/setup-nvc@v1
+      with:
+        version: r1.16.0
+
+    - name: Run benchmark
+      env:
+        COCOTB_PREVIEW: "1"
+      run: |
+        pip install pytest pytest-benchmark
+        pip install .
+        pytest -c /dev/null tests/benchmarks --benchmark-json output.json
+
+    # Pushing the benchmark requires elevated permissions to the
+    # cocotb/cocotb-benchmark-results repository, which we only grant for
+    # master builds, not for PR builds.
+    - name: Generate a token to access cocotb/cocotb-benchmark-results
+      if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+      id: generate_token
+      uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.4.0
+      with:
+        client-id: ${{ secrets.COCOTB_CI_REPOACCESS_APP_ID }}
+        private-key: ${{ secrets.COCOTB_CI_REPOACCESS_APP_PRIVATE_KEY }}
+        owner: ${{ github.repository_owner }}
+        repositories: cocotb-benchmark-results
+
+    - name: Store benchmark result
+      if: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
+      uses: benchmark-action/github-action-benchmark@4322e5726e6334590d251fc4f92bec0efafc45dc  # v1.22.2
+      continue-on-error: true
+      with:
+        tool: 'pytest'
+        output-file-path: output.json
+        alert-threshold: '120%'
+        fail-on-alert: true
+        github-token: ${{ steps.generate_token.outputs.token }}
+        auto-push: true
+        gh-repository: 'github.com/cocotb/cocotb-benchmark-results'
