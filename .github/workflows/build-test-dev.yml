@@ -60,7 +60,7 @@ jobs:
         # Match the upload jobs so Codecov resolves the same PR head commit.
         fetch-depth: 2
     - name: Send notifications
-      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5  # v7.1.1
+      uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32  # v7.2.0
       env:
         CODECOV_TOKEN: 669f2048-851e-479e-a618-8fa64f3736cc
       with:
